@@ -4,7 +4,7 @@
     "api": {
       "root": "apps/api",
       "framework": "nestjs",
-      "buildCommand": "pnpm --filter @re/shared build && pnpm --filter @re/api prisma:generate && pnpm --filter @re/api build"
+      "buildCommand": "pnpm --filter @re/shared build && pnpm --filter @re/api prisma:generate && pnpm --filter @re/api build && node -e \"const fs=require('fs'),p=require('path');for(const d of[p.resolve('apps/api/node_modules/@re'),p.basename(process.cwd())==='api'?p.resolve('node_modules/@re'):''])if(d&&fs.existsSync(d))fs.rmSync(d,{recursive:true,force:true})\""
     },
     "web": {
       "root": "apps/web",

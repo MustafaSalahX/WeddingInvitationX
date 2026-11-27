@@ -1,0 +1,27 @@
+{
+  "name": "re-wedding-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Luxury Arabic-first wedding invitation SaaS monorepo",
+  "scripts": {
+    "dev": "pnpm --filter @re/shared build && concurrently -n API,WEB -c cyan,magenta \"pnpm dev:api\" \"pnpm dev:web\"",
+    "dev:api": "pnpm --filter @re/api dev",
+    "dev:web": "pnpm --filter @re/web dev",
+    "build": "pnpm --filter @re/shared build && pnpm --filter @re/api build && pnpm --filter @re/web build",
+    "typecheck": "pnpm --filter @re/shared typecheck && pnpm --filter @re/api typecheck && pnpm --filter @re/web typecheck",
+    "test": "pnpm --filter @re/api test",
+    "db:generate": "pnpm --filter @re/api prisma:generate",
+    "db:push": "pnpm --filter @re/api prisma:push",
+    "db:rls": "pnpm --filter @re/api db:rls",
+    "db:seed": "pnpm --filter @re/api db:seed",
+    "db:setup": "pnpm db:generate && pnpm db:push && pnpm db:rls && pnpm db:seed"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.8.2"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  }
+}

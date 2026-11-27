@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>دعوة زفاف | Save The Date</title>
+  <meta name="description" content="دعوة إلكترونية لحضور حفل زفاف — اضغط لفتح الدعوة ومشاهدة كافة التفاصيل والموقع." />
+  <meta property="og:title" content="دعوة زفاف خاصة" />
+  <meta property="og:description" content="يسعدنا مشاركتكم فرحتنا في ليلة العمر — افتح الدعوة لمشاهدة التفاصيل والموقع." />
+  <meta property="og:type" content="website" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Aref+Ruqaa:wght@400;700&family=Cairo:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Great+Vibes&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="intro-locked">
+  <!-- Background music element (plays seamlessly across video loops) -->
+  <audio id="bgMusic" loop preload="auto"></audio>
+
+  <!-- Floating Music Toggle Button (visible after opening the invitation) -->
+  <button
+    id="musicToggleBtn"
+    class="music-toggle hidden"
+    type="button"
+    aria-label="تشغيل أو إيقاف الموسيقى"
+    title="كتم / تشغيل الأغنية"
+  >
+    <span class="eq-bars" aria-hidden="true">
+      <span></span><span></span><span></span><span></span>
+    </span>
+    <svg class="mute-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+      <path d="M11 5L6 9H2v6h4l5 4V5z" />
+      <line x1="22" y1="9" x2="16" y2="15" />
+      <line x1="16" y1="9" x2="22" y2="15" />
+    </svg>
+    <span class="music-label" id="musicLabel">صوت</span>
+  </button>
+
+  <!-- =======================================================================
+       STUDIO PREVIEW & CUSTOMIZER PANEL (for comparing the 3 intro screens,
+       testing ?name= guest links, toggling AR/EN, and loading local files)
+       ======================================================================= -->
+  <button id="studioToggleBtn" class="studio-toggle-btn" type="button" aria-expanded="false">
+    <span>⚙️ تخصيص ومعاينة</span>
+  </button>
+
+  <aside id="studioPanel" class="studio-panel" aria-label="لوحة التخصيص والمعاينة" hidden>
+    <div class="studio-header">
+      <div>
+        <h3>لوحة التجربة والتخصيص</h3>
+        <p>جرّب الـ 3 فتحات وخصّص رابط كل ضيف</p>
+      </div>
+      <button id="studioCloseBtn" class="studio-icon-btn" type="button" aria-label="إغلاق اللوحة">✕</button>
+    </div>
+
+    <div class="studio-section">
+      <label class="studio-label">1. اختر شكل فتحة الدعوة (الهدية):</label>
+      <div class="studio-intro-grid">
+        <button type="button" class="studio-pill" data-intro-choice="floral">
+          <span class="pill-num">1</span>
+          <span>غلاف بالورد المتناثر</span>
+        </button>
+        <button type="button" class="studio-pill" data-intro-choice="envelope">
+          <span class="pill-num">2</span>
+          <span>ظرف بختم الشمع</span>
+        </button>
+        <button type="button" class="studio-pill" data-intro-choice="giftbox">
+          <span class="pill-num">3</span>
+          <span>هدية بشريطة ستان</span>
+        </button>
+      </div>
+      <button id="replayIntroBtn" class="studio-secondary-btn" type="button">
+        🔄 إعادة تشغيل فتحة الدعوة الحالية
+      </button>
+    </div>
+
+    <div class="studio-section">
+      <label class="studio-label">2. لغة الأسماء والتاريخ في الكارت:</label>
+      <div class="studio-lang-row">
+        <button type="button" class="studio-lang-btn" data-lang-choice="ar">العربية (العريس أولاً)</button>
+        <button type="button" class="studio-lang-btn" data-lang-choice="en">English (Groom First)</button>
+      </div>
+    </div>
+
+    <div class="studio-section">
+      <label class="studio-label" for="studioGuestInput">3. اسم الضيف المخصص على الهدية:</label>
+      <div class="studio-input-row">
+        <input
+          id="studioGuestInput"
+          type="text"
+          placeholder="مثال: أ/ محمد أحمد وعائلته"
+          autocomplete="off"
+        />
+      </div>
+      <div class="studio-share-actions">
+        <button id="copyGuestLinkBtn" class="studio-primary-btn" type="button">
+          📋 نسخ رابط مخصص للضيف
+        </button>
+        <a id="shareWhatsappBtn" class="studio-whatsapp-btn" href="#" target="_blank" rel="noopener">
+          إرسال بالواتساب
+        </a>
+      </div>
+      <p id="copyToast" class="studio-toast" role="status" aria-live="polite"></p>
+    </div>
+
+    <div class="studio-section">
+      <label class="studio-label">4. جرّب ملفاتك من جهازك الآن (معاينة فورية):</label>
+      <div class="studio-file-grid">
+        <label class="studio-file-btn">
+          🎬 اختر فيديو (MP4)
+          <input id="studioVideoFile" type="file" accept="video/*" hidden />
+        </label>
+        <label class="studio-file-btn">
+          🎵 اختر أغنية (MP3)
+          <input id="studioAudioFile" type="file" accept="audio/*" hidden />
+        </label>
+      </div>
+      <p id="mediaStatusNote" class="studio-note">
+        يعمل حالياً بالخلفية والموسيقى التجريبية لحين وضع ملفاتك.
+      </p>
+    </div>
+
+    <div class="studio-footer">
+      <button id="hideStudioBtn" class="studio-ghost-btn" type="button">
+        👁️ إخفاء اللوحة تماماً (وضع الضيف)
+      </button>
+      <small>لإعادة إظهار اللوحة لاحقاً أضف <code>?studio=1</code> للرابط أو حدّث الصفحة.</small>
+    </div>
+  </aside>
+
+  <!-- =======================================================================
+       INTRO OVERLAY — 3 SWITCHABLE GIFT OPENING EXPERIENCES
+       ======================================================================= -->
+  <div id="introOverlay" class="intro-overlay" data-style="floral" aria-modal="true" role="dialog">
+    <!-- Ambient floating petal canvas (used richly by Floral mode & opening burst) -->
+    <canvas id="petalCanvas" class="petal-canvas" aria-hidden="true"></canvas>
+
+    <!-- ─────────────────────────────────────────────────────────────────────
+         INTRO MODE 1: LUXURY WAX-SEAL ENVELOPE (ظرف فاخر بختم الشمع الذهبي)
+         ───────────────────────────────────────────────────────────────────── -->
+    <section class="intro-stage intro-stage-envelope" aria-label="ظرف الدعوة الفاخر">
+      <img src="./assets/floral-corner-left.png" class="intro-corner intro-corner-bl" alt="" aria-hidden="true" />
+      <img src="./assets/floral-corner-left.png" class="intro-corner intro-corner-br" alt="" aria-hidden="true" />
+
+      <div class="envelope-wrapper">
+        <div class="intro-guest-header">
+          <span class="intro-kicker">دعوة خاصة إلى</span>
+          <h2 class="intro-guest-name js-guest-name">ضيفنا الكريم</h2>
+        </div>
+
+        <div class="envelope-scene" id="envelopeScene">
+          <div class="envelope-3d">
+            <div class="envelope-back"></div>
+
+            <!-- Inner card peeking slightly from top of envelope -->
+            <div class="envelope-card-peek">
+              <span class="peek-save">SAVE THE DATE.</span>
+              <span class="peek-names js-couple-inline">أحمد &amp; ريهام</span>
+            </div>
+
+            <div class="envelope-pocket-left"></div>
+            <div class="envelope-pocket-right"></div>
+            <div class="envelope-pocket-bottom"></div>
+
+            <div class="envelope-flap">
+              <div class="envelope-flap-inner"></div>
+            </div>
+
+            <!-- Interactive 3D Champagne-Gold Wax Seal Trigger -->
+            <button
+              id="waxSealTrigger"
+              class="wax-seal-btn js-open-trigger"
+              type="button"
+              aria-label="اضغط على ختم الشمع لفتح الدعوة"
+            >
+              <span class="wax-seal-outer"></span>
+              <span class="wax-seal-ring"></span>
+              <span class="wax-seal-monogram js-monogram">A &amp; S</span>
+            </button>
+          </div>
+        </div>
+
+        <p class="intro-tap-hint">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          اضغط على الختم الذهبي لفتح الدعوة
+        </p>
+      </div>
+    </section>
+
+    <!-- ─────────────────────────────────────────────────────────────────────
+         INTRO MODE 2: LUXURY GIFT BOX & SATIN RIBBON (صندوق الهدية والشريطة)
+         ───────────────────────────────────────────────────────────────────── -->
+    <section class="intro-stage intro-stage-giftbox" aria-label="صندوق هدية الدعوة">
+      <div class="gift-panel gift-panel-left">
+        <div class="gift-panel-trim"></div>
+        <img src="./assets/floral-corner-left.png" class="gift-corner gift-corner-bl" alt="" aria-hidden="true" />
+      </div>
+      <div class="gift-panel gift-panel-right">
+        <div class="gift-panel-trim"></div>
+        <img src="./assets/floral-corner-left.png" class="gift-corner gift-corner-br" alt="" aria-hidden="true" />
+      </div>
+
+      <!-- Crossed Satin Ribbons -->
+      <div class="ribbon-vertical" aria-hidden="true"></div>
+      <div class="ribbon-horizontal" aria-hidden="true"></div>
+
+      <div class="gift-center-stage">
+        <!-- Sculpted Interactive Satin Bow Trigger -->
+        <button
+          id="giftBowTrigger"
+          class="gift-bow-btn js-open-trigger"
+          type="button"
+          aria-label="اضغط على الشريطة لفك الهدية"
+        >
+          <span class="bow-loop bow-loop-left"></span>
+          <span class="bow-loop bow-loop-right"></span>
+          <span class="bow-tail bow-tail-left"></span>
+          <span class="bow-tail bow-tail-right"></span>
+          <span class="bow-knot"></span>
+        </button>
+
+        <!-- Hanging Luxury Gift Tag -->
+        <div class="gift-tag-card">
+          <div class="gift-tag-hole" aria-hidden="true"></div>
+          <span class="gift-tag-kicker">هدية ودعوة خاصة إلى</span>
+          <h2 class="gift-tag-guest js-guest-name">ضيفنا الكريم</h2>
+          <div class="gift-tag-divider"></div>
+          <p class="gift-tag-couple js-couple-inline">أحمد &amp; ريهام</p>
+          <p class="gift-tag-date js-date-short">24 ديسمبر 2026</p>
+          <button type="button" class="gift-open-pill js-open-trigger">
+            فك الشريطة وافتح الهدية
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─────────────────────────────────────────────────────────────────────
+         INTRO MODE 3 (DEFAULT): CHIC FLORAL COVER (غلاف شيك بالورد المتناثر)
+         ───────────────────────────────────────────────────────────────────── -->
+    <section class="intro-stage intro-stage-floral" aria-label="غلاف الدعوة بالورد">
+      <div class="floral-curtain floral-curtain-left"></div>
+      <div class="floral-curtain floral-curtain-right"></div>
+
+      <img src="./assets/floral-arch-left.png" class="floral-cover-swag floral-cover-swag-left" alt="" aria-hidden="true" />
+      <img src="./assets/floral-arch-left.png" class="floral-cover-swag floral-cover-swag-right" alt="" aria-hidden="true" />
+      <img src="./assets/floral-corner-left.png" class="floral-cover-corner floral-cover-corner-tl" alt="" aria-hidden="true" />
+      <img src="./assets/floral-corner-left.png" class="floral-cover-corner floral-cover-corner-tr" alt="" aria-hidden="true" />
+
+      <div class="floral-cover-frame">
+        <div class="floral-cover-inner-border"></div>
+
+        <div class="floral-cover-content">
+          <p class="floral-save-badge">SAVE THE DATE</p>
+
+          <div class="guest-pill-badge">
+            <span class="guest-pill-label">دعوة خاصة إلى</span>
+            <strong class="guest-pill-name js-guest-name">ضيفنا الكريم</strong>
+          </div>
+
+          <div class="floral-cover-couple">
+            <span class="cover-name js-groom-name">أحمد</span>
+            <span class="cover-amp">&amp;</span>
+            <span class="cover-name js-bride-name">ريهام</span>
+          </div>
+
+          <div class="ornate-flourish ornate-flourish-sm" aria-hidden="true">
+            <svg viewBox="0 0 260 24" fill="none">
+              <line x1="0" y1="12" x2="96" y2="12" stroke="currentColor" stroke-width="1" />
+              <path d="M104 12 C112 4, 120 4, 130 12 C140 20, 148 20, 156 12" stroke="currentColor" stroke-width="1.2" />
+              <path d="M122 12 C126 7, 134 7, 138 12 C134 17, 126 17, 122 12 Z" fill="currentColor" />
+              <line x1="164" y1="12" x2="260" y2="12" stroke="currentColor" stroke-width="1" />
+            </svg>
+          </div>
+
+          <p class="floral-cover-date js-date-short">الخميس • 24 ديسمبر 2026</p>
+
+          <button id="floralOpenBtn" class="floral-open-btn js-open-trigger" type="button">
+            <svg class="btn-envelope-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+              <rect x="2" y="4" width="20" height="16" rx="2.5" />
+              <path d="M22 6l-10 7L2 6" />
+            </svg>
+            <span>افتح الدعوة</span>
+          </button>
+
+          <p class="floral-cover-sound-hint">اضغط لفتح الهدية وتشغيل الأغنية</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- =======================================================================
+       MAIN INVITATION PAGE (MOBILE-FIRST LUXURY SILK COLUMN)
+       ======================================================================= -->
+  <div class="desktop-backdrop" aria-hidden="true"></div>
+
+  <main id="invitationPage" class="invitation-shell">
+    <!-- ─────────────────────────────────────────────────────────────────────
+         SECTION A: HERO CARD (EXACT MATCH TO REFERENCE VIDEO DESIGN)
+         ───────────────────────────────────────────────────────────────────── -->
+    <section class="hero-card" aria-label="بطاقة الدعوة الرئيسية">
+      <!-- Top 42% Video Stage with Soft Arch Bottom Cutout & Symmetrical Floral Arch -->
+      <div class="hero-video-stage">
+        <div class="hero-video-mask">
+          <video
+            id="heroVideo"
+            class="hero-video"
+            autoplay
+            muted
+            loop
+            playsinline
+            preload="auto"
+          ></video>
+          <canvas id="demoVideoCanvas" class="demo-video-canvas" aria-hidden="true"></canvas>
+        </div>
+
+        <!-- Soft pearlescent arch feather helping the video melt into the silk card -->
+        <div class="hero-video-arch-feather" aria-hidden="true"></div>
+
+        <!-- Symmetrical Boho Floral Arch Overlay -->
+        <img
+          src="./assets/floral-arch-left.png"
+          class="floral-arch floral-arch-left"
+          alt=""
+          aria-hidden="true"
+        />
+        <img
+          src="./assets/floral-arch-left.png"
+          class="floral-arch floral-arch-right"
+          alt=""
+          aria-hidden="true"
+        />
+      </div>
+
+      <!-- Center Typography Block (Couple Names, SAVE THE DATE, 3-Column Date, Map Pin) -->
+      <div class="hero-details">
+        <!-- Couple Names (Groom First!) with Centered Serif Italic '&' -->
+        <div class="couple-names-block" id="coupleNamesBlock">
+          <div class="couple-amp-center">&amp;</div>
+          <div class="couple-names-row" id="coupleNamesRow">
+            <span id="groomNameDisplay" class="couple-name couple-name-groom">أحمد</span>
+            <span class="couple-name-spacer" aria-hidden="true"></span>
+            <span id="brideNameDisplay" class="couple-name couple-name-bride">ريهام</span>
+          </div>
+        </div>
+
+        <p id="saveTheDateDisplay" class="save-the-date-title" dir="ltr">SAVE THE DATE.</p>
+
+        <!-- Top Ornate Flourish Divider (Exact Reference Video Motif) -->
+        <div class="ornate-flourish" aria-hidden="true">
+          <svg viewBox="0 0 320 28" fill="none">
+            <line x1="6" y1="16" x2="122" y2="16" stroke="currentColor" stroke-width="1" />
+            <circle cx="127" cy="16" r="1.8" fill="currentColor" />
+            <path d="M132 16 C142 4, 152 4, 160 15 C168 4, 178 4, 188 16" stroke="currentColor" stroke-width="1.25" />
+            <path d="M148 16 C153 22, 167 22, 172 16" stroke="currentColor" stroke-width="1.15" />
+            <path d="M160 5 L163 11 L160 17 L157 11 Z" fill="currentColor" />
+            <circle cx="193" cy="16" r="1.8" fill="currentColor" />
+            <line x1="198" y1="16" x2="314" y2="16" stroke="currentColor" stroke-width="1" />
+          </svg>
+        </div>
+
+        <!-- 3-Column Date Grid Separated by Two Crisp Vertical Hairlines -->
+        <div class="date-columns" id="dateColumns">
+          <div class="date-col date-col-side">
+            <span id="dayNameDisplay" class="date-side-primary">الخميس</span>
+            <span id="timeDisplay" class="date-side-sub">7:00 مساءً</span>
+          </div>
+
+          <div class="date-vline" aria-hidden="true"></div>
+
+          <div class="date-col date-col-center">
+            <span id="dayNumberDisplay" class="date-day-num">24</span>
+            <span id="monthDisplay" class="date-month-label">ديسمبر</span>
+          </div>
+
+          <div class="date-vline" aria-hidden="true"></div>
+
+          <div class="date-col date-col-side">
+            <span id="yearDisplay" class="date-year-num">2026</span>
+          </div>
+        </div>
+
+        <!-- Bottom Inverted Ornate Flourish Divider -->
+        <div class="ornate-flourish ornate-flourish-inverted" aria-hidden="true">
+          <svg viewBox="0 0 320 28" fill="none">
+            <line x1="6" y1="16" x2="122" y2="16" stroke="currentColor" stroke-width="1" />
+            <circle cx="127" cy="16" r="1.8" fill="currentColor" />
+            <path d="M132 16 C142 4, 152 4, 160 15 C168 4, 178 4, 188 16" stroke="currentColor" stroke-width="1.25" />
+            <path d="M148 16 C153 22, 167 22, 172 16" stroke="currentColor" stroke-width="1.15" />
+            <path d="M160 5 L163 11 L160 17 L157 11 Z" fill="currentColor" />
+            <circle cx="193" cy="16" r="1.8" fill="currentColor" />
+            <line x1="198" y1="16" x2="314" y2="16" stroke="currentColor" stroke-width="1" />
+          </svg>
+        </div>
+
+        <!-- Clickable Location Pin Block (Exact Pin-Over-Oval Icon from Reference Video) -->
+        <a
+          id="heroMapLink"
+          class="hero-location-link"
+          href="#"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="اضغط لفتح موقع الفرح على خرائط جوجل"
+        >
+          <span class="location-pin-svg" aria-hidden="true">
+            <svg viewBox="0 0 44 52" fill="none">
+              <!-- Pin teardrop -->
+              <path
+                d="M22 4C14.82 4 9 9.82 9 17c0 8.8 11.1 19.35 12.22 20.38a1.15 1.15 0 0 0 1.56 0C23.9 36.35 35 25.8 35 17 35 9.82 29.18 4 22 4Z"
+                stroke="currentColor"
+                stroke-width="2.5"
+                stroke-linejoin="round"
+              />
+              <circle cx="22" cy="16.5" r="4.6" stroke="currentColor" stroke-width="2.3" />
+              <!-- Oval base ring -->
+              <ellipse cx="22" cy="43.5" rx="12.5" ry="4.5" stroke="currentColor" stroke-width="2.3" />
+            </svg>
+          </span>
+          <span id="heroVenueName" class="hero-venue-name">قاعة اللؤلؤة الملكية</span>
+          <span id="heroVenueArea" class="hero-venue-area">التجمع الخامس — القاهرة</span>
+          <span class="hero-map-cta">اضغط لعرض الاتجاهات على الخريطة ↗</span>
+        </a>
+      </div>
+
+      <!-- Bottom Symmetrical Corner Florals (Matching Reference Video Corners) -->
+      <img
+        src="./assets/floral-corner-left.png"
+        class="floral-corner floral-corner-left"
+        alt=""
+        aria-hidden="true"
+      />
+      <img
+        src="./assets/floral-corner-left.png"
+        class="floral-corner floral-corner-right"
+        alt=""
+        aria-hidden="true"
+      />
+
+      <!-- Scroll Cue -->
+      <a href="#detailsSection" class="scroll-cue" aria-label="مرّر للأسفل لمشاهدة باقي التفاصيل">
+        <span>مرّر للأسفل للتفاصيل</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </a>
+    </section>
+
+    <!-- ─────────────────────────────────────────────────────────────────────
+         SECTION B: SCROLLABLE CONTENT UNDERNEATH (SAME SEAMLESS SILK CANVAS)
+         ───────────────────────────────────────────────────────────────────── -->
+    <div id="detailsSection" class="details-flow">
+      <!-- 1. Quranic Verse & Blessing Card -->
+      <article class="silk-card verse-card reveal-section">
+        <div class="card-top-ornament" aria-hidden="true">✦ &nbsp; ﷽ &nbsp; ✦</div>
+        <blockquote id="quranVerseDisplay" class="quran-verse"></blockquote>
+        <cite id="quranSurahDisplay" class="quran-surah"></cite>
+        <div class="thin-gold-divider"></div>
+        <p id="welcomeQuoteDisplay" class="welcome-quote"></p>
+      </article>
+
+      <!-- 2. Families' Invitation Card -->
+      <article class="silk-card families-card reveal-section">
+        <div class="families-inner-border">
+          <h2 id="familiesHeadingDisplay" class="section-heading">دعوة كريمة</h2>
+          <p id="familiesTextDisplay" class="families-text"></p>
+          <p class="families-couple-sign">
+            <span class="js-groom-name">أحمد</span>
+            <span class="sign-amp">&amp;</span>
+            <span class="js-bride-name">ريهام/span>
+          </p>
+        </div>
+      </article>
+
+      <!-- 3. Live Countdown Timer -->
+      <section class="silk-card countdown-card reveal-section" aria-label="العدّاد التنازلي للفرح">
+        <h2 class="section-heading">باقي على ليلة العمر</h2>
+        <div class="countdown-grid">
+          <div class="countdown-tile">
+            <span id="cdDays" class="cd-num">00</span>
+            <span class="cd-label">يوم</span>
+          </div>
+          <div class="countdown-tile">
+            <span id="cdHours" class="cd-num">00</span>
+            <span class="cd-label">ساعة</span>
+          </div>
+          <div class="countdown-tile">
+            <span id="cdMinutes" class="cd-num">00</span>
+            <span class="cd-label">دقيقة</span>
+          </div>
+          <div class="countdown-tile">
+            <span id="cdSeconds" class="cd-num">00</span>
+            <span class="cd-label">ثانية</span>
+          </div>
+        </div>
+        <p id="countdownStatus" class="countdown-status"></p>
+      </section>
+
+      <!-- 4. Wedding Day Timeline & Google Maps Card -->
+      <section class="silk-card schedule-card reveal-section" aria-label="تفاصيل اليوم والمكان">
+        <h2 class="section-heading">برنامج الحفل والموقع</h2>
+
+        <div id="scheduleTimeline" class="schedule-timeline"></div>
+
+        <div class="venue-summary-box">
+          <div class="venue-summary-icon" aria-hidden="true">📍</div>
+          <div>
+            <h3 id="detailVenueName" class="detail-venue-name">قاعة اللؤلؤة الملكية</h3>
+            <p id="detailVenueArea" class="detail-venue-area">التجمع الخامس — القاهرة</p>
+          </div>
+        </div>
+
+        <a
+          id="detailMapBtn"
+          class="champagne-btn champagne-btn-full"
+          href="#"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <span>افتح الموقع على خرائط جوجل</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+      </section>
+
+      <!-- 5. Guest Notes Section -->
+      <section class="silk-card notes-card reveal-section" aria-label="ملاحظات للضيوف">
+        <h2 class="section-heading">همسة محبة لضيوفنا</h2>
+        <ul id="notesList" class="notes-list"></ul>
+      </section>
+
+      <!-- 6. RSVP & Congratulations Form via WhatsApp -->
+      <section class="silk-card rsvp-card reveal-section" aria-label="تأكيد الحضور وإرسال تهنئة">
+        <h2 class="section-heading">تأكيد الحضور والتهنئة</h2>
+        <p class="rsvp-subtitle">يسعدنا تأكيد حضوركم أو ترك رسالة تهنئة جميلة للعروسين</p>
+
+        <form id="rsvpForm" class="rsvp-form" novalidate>
+          <div class="form-group">
+            <label for="rsvpName">الاسم الكريم</label>
+            <input
+              id="rsvpName"
+              name="guestName"
+              type="text"
+              required
+              placeholder="اكتب اسمك هنا"
+            />
+          </div>
+
+          <div class="form-group">
+            <span class="form-group-label">حالة الحضور</span>
+            <div class="attendance-pills">
+              <label class="attendance-pill">
+                <input type="radio" name="attendance" value="أتشرف بالحضور بكل سرور" checked />
+                <span>سأحضر بكل سرور</span>
+              </label>
+              <label class="attendance-pill">
+                <input type="radio" name="attendance" value="أعتذر لعدم التمكن من الحضور مع خالص التمنيات" />
+                <span>أعتذر مع خالص التمنيات</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-group" id="guestCountGroup">
+            <label for="guestCountInput">عدد الأفراد</label>
+            <div class="stepper-control">
+              <button type="button" id="countDecBtn" class="stepper-btn" aria-label="تقليل العدد">−</button>
+              <input id="guestCountInput" type="number" min="1" max="15" value="1" readonly />
+              <button type="button" id="countIncBtn" class="stepper-btn" aria-label="زيادة العدد">+</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="rsvpMessage">كلمة أو تهنئة للعروسين (اختياري)</label>
+            <textarea
+              id="rsvpMessage"
+              rows="3"
+              placeholder="ألف مبروك وربنا يتمم لكما على خير..."
+            ></textarea>
+          </div>
+
+          <button type="submit" class="champagne-btn champagne-btn-full">
+            <span>إرسال التأكيد والتهنئة عبر واتساب</span>
+          </button>
+
+          <div id="rsvpFeedback" class="rsvp-feedback" role="status" aria-live="polite" hidden></div>
+        </form>
+      </section>
+
+      <!-- 7. Closing Footer -->
+      <footer class="invitation-footer reveal-section">
+        <div class="footer-floral-accent">
+          <img src="./assets/floral-corner-left.png" alt="" aria-hidden="true" />
+        </div>
+        <p class="footer-monogram js-couple-inline">أحمد &amp; ريهام</p>
+        <p class="footer-blessing">نتشرف بحضوركم وتكتمل فرحتنا بكم</p>
+        <p class="footer-date js-date-short">24 ديسمبر 2026</p>
+      </footer>
+    </div>
+  </main>
+
+  <script src="./config.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

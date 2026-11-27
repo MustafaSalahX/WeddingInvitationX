@@ -1,0 +1,240 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  PARTIAL
+  COMPED
+  REFUNDED
+}
+
+enum GuestGroupTag {
+  GROOM_FAMILY
+  BRIDE_FAMILY
+  FRIENDS
+  VIP
+  WORK
+  OTHER
+}
+
+enum RsvpStatus {
+  PENDING
+  CONFIRMED
+  DECLINED
+}
+
+enum MediaAssetType {
+  VIDEO
+  AUDIO
+  GALLERY_IMAGE
+  HERO_POSTER
+  THEME_ASSET
+}
+
+model PlatformSettings {
+  id                         String   @id @default("default")
+  brandNameAr                String   @default("فرحنا")
+  brandNameEn                String   @default("Farhna")
+  taglineAr                  String
+  taglineEn                  String
+  supportWhatsapp            String   @default("201000000000")
+  supportEmail               String?
+  instagramUrl               String?
+  tiktokUrl                  String?
+  heroTitleAr                String
+  heroSubtitleAr             String
+  defaultDemoWeddingSlug     String   @default("ahmed-reham")
+  homeMode                   String   @default("primary_wedding")
+  announcementAr             String?
+  superAdminPasswordHash     String
+  superAdminPasswordUpdatedAt DateTime @default(now()) @db.Timestamptz(6)
+  createdAt                  DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt                  DateTime @updatedAt @db.Timestamptz(6)
+}
+
+model Package {
+  id             String         @id @default(cuid())
+  slug           String         @unique
+  nameAr         String
+  nameEn         String
+  descriptionAr  String?
+  descriptionEn  String?
+  priceEgp       Decimal        @db.Decimal(10, 2)
+  billingLabelAr String?
+  badgeTextAr    String?
+  isFeatured     Boolean        @default(false)
+  isActive       Boolean        @default(true)
+  sortOrder      Int            @default(0)
+  features       Json
+  packageThemes  PackageTheme[]
+  weddings       Wedding[]
+  createdAt      DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @db.Timestamptz(6)
+
+  @@index([isActive, sortOrder])
+}
+
+model Theme {
+  id              String         @id @default(cuid())
+  slug            String         @unique
+  nameAr          String
+  nameEn          String
+  descriptionAr   String?
+  descriptionEn   String?
+  previewImageUrl String?
+  isBuiltIn       Boolean        @default(false)
+  isActive        Boolean        @default(true)
+  sortOrder       Int            @default(0)
+  config          Json
+  packageThemes   PackageTheme[]
+  weddings        Wedding[]
+  createdAt       DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime       @updatedAt @db.Timestamptz(6)
+
+  @@index([isActive, sortOrder])
+}
+
+model PackageTheme {
+  id        String   @id @default(cuid())
+  packageId String
+  themeId   String
+  package   Package  @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  theme     Theme    @relation(fields: [themeId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([packageId, themeId])
+  @@index([packageId])
+  @@index([themeId])
+}
+
+model Wedding {
+  id                 String        @id @default(cuid())
+  slug               String        @unique
+  packageId          String
+  themeId            String
+  package            Package       @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  theme              Theme         @relation(fields: [themeId], references: [id], onDelete: Restrict)
+  groomNameAr        String
+  brideNameAr        String
+  groomNameEn        String
+  brideNameEn        String
+  groomFamilyAr      String        @default("آل العريس")
+  groomFamilyEn      String        @default("Groom's Family")
+  brideFamilyAr      String        @default("آل العروس")
+  brideFamilyEn      String        @default("Bride's Family")
+  monogram           String        @default("A & R")
+  nameLanguage       String        @default("ar")
+  defaultIntroStyle  String        @default("floral")
+  eventDateIso       DateTime      @db.Timestamptz(6)
+  venueName          String
+  venueArea          String
+  googleMapsUrl      String
+  venueLat           Float?
+  venueLng           Float?
+  videoUrl           String?
+  videoPosterUrl     String?
+  musicUrl           String?
+  audioMode          String        @default("music_priority")
+  effectsConfig      Json
+  sectionOrder       Json
+  sectionVisibility  Json
+  contentConfig      Json
+  themeOverrides     Json?
+  featureOverrides   Json?
+  clientName         String?
+  clientPhone        String?
+  clientEmail        String?
+  paymentStatus      PaymentStatus @default(PENDING)
+  agreedPriceEgp     Decimal?      @db.Decimal(10, 2)
+  amountPaidEgp      Decimal       @default(0) @db.Decimal(10, 2)
+  expiresAt          DateTime?     @db.Timestamptz(6)
+  internalNotes      String?
+  isPublished        Boolean       @default(true)
+  isDemoShowcase     Boolean       @default(false)
+  passwordHash       String
+  passwordLookupHash String        @unique
+  lastLoginAt        DateTime?     @db.Timestamptz(6)
+  guests             Guest[]
+  wishes             Wish[]
+  mediaAssets        MediaAsset[]
+  createdAt          DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime      @updatedAt @db.Timestamptz(6)
+
+  @@index([packageId])
+  @@index([themeId])
+  @@index([isPublished, isDemoShowcase])
+  @@index([paymentStatus])
+  @@index([eventDateIso])
+}
+
+model Guest {
+  id             String        @id @default(cuid())
+  weddingId      String
+  wedding        Wedding       @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  inviteCode     String
+  displayName    String
+  phone          String?
+  plusOnesAllowed Int          @default(1)
+  groupTag       GuestGroupTag @default(OTHER)
+  rsvpStatus     RsvpStatus    @default(PENDING)
+  rsvpHeadcount  Int           @default(1)
+  rsvpMessage    String?
+  rsvpAt         DateTime?     @db.Timestamptz(6)
+  openedCount    Int           @default(0)
+  firstOpenedAt  DateTime?     @db.Timestamptz(6)
+  lastOpenedAt   DateTime?     @db.Timestamptz(6)
+  whatsappSentAt DateTime?     @db.Timestamptz(6)
+  notes          String?
+  wishes         Wish[]
+  createdAt      DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @db.Timestamptz(6)
+
+  @@unique([weddingId, inviteCode])
+  @@index([weddingId])
+  @@index([weddingId, rsvpStatus])
+  @@index([weddingId, groupTag])
+  @@index([inviteCode])
+}
+
+model Wish {
+  id         String   @id @default(cuid())
+  weddingId  String
+  wedding    Wedding  @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  guestId    String?
+  guest      Guest?   @relation(fields: [guestId], references: [id], onDelete: SetNull)
+  guestName  String
+  message    String
+  isApproved Boolean  @default(false)
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(6)
+
+  @@index([weddingId])
+  @@index([weddingId, isApproved, createdAt])
+  @@index([guestId])
+}
+
+model MediaAsset {
+  id               String         @id @default(cuid())
+  weddingId        String?
+  wedding          Wedding?       @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  assetType        MediaAssetType
+  storageBucket    String
+  storagePath      String
+  publicUrl        String
+  mimeType         String
+  sizeBytes        Int
+  originalFilename String?
+  createdAt        DateTime       @default(now()) @db.Timestamptz(6)
+
+  @@index([weddingId])
+  @@index([weddingId, assetType])
+  @@index([storagePath])
+}

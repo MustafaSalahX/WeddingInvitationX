@@ -1,4 +1,5 @@
 import type { ResolvedWeddingPayload } from '@re/shared';
+import { buildApiUrl } from './api-url';
 
 function formatIcsUtc(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -70,8 +71,7 @@ export function buildIcsContent(wedding: ResolvedWeddingPayload): string {
 }
 
 export function getApiCalendarUrl(slug: string): string {
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-  return `${apiUrl.replace(/\/$/, '')}/api/public/weddings/${encodeURIComponent(slug)}/calendar.ics`;
+  return buildApiUrl(`/api/public/weddings/${encodeURIComponent(slug)}/calendar.ics`);
 }
 
 export function triggerClientIcsDownload(wedding: ResolvedWeddingPayload): void {

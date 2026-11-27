@@ -130,3 +130,28 @@ pnpm dev
 - `pnpm typecheck` — Typecheck all workspace packages
 - `pnpm test` — Run backend unit/integration tests
 - `pnpm db:setup` — Generate Prisma client, push schema, apply RLS, and seed data
+
+---
+
+## Deploying on Vercel (Vercel Services)
+
+This repository is configured in `vercel.json` to deploy as a single Vercel project with multiple services:
+- `api` (`apps/api`, NestJS framework) — publicly routed under `/api/(.*)` and bound internally to `web`
+- `web` (`apps/web`, Next.js App Router) — publicly routed under `/(.*)` with a service binding (`API_URL`) pointing to `api`
+
+### Local Multi-Service Testing
+```bash
+vercel dev
+```
+When running `vercel dev`, Vercel injects the `API_URL` service binding into `web` automatically. Leave `NEXT_PUBLIC_API_URL` unset in `apps/web/.env` when using `vercel dev` or deploying on Vercel so browser requests use same-origin `/api/...`. (Keep `NEXT_PUBLIC_API_URL=http://localhost:4000` only if running split-port local `pnpm dev`.)
+
+### Vercel Project Environment Variables
+Configure these in your Vercel project settings (**do not** manually set `API_URL` — Vercel injects it from the `web` -> `api` binding):
+- `DATABASE_URL`
+- `DIRECT_URL`
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `SUPABASE_STORAGE_BUCKET`
+- `JWT_SECRET`
+- `PASSWORD_LOOKUP_SECRET`
+- `NEXT_PUBLIC_DEMO_MODE=false` (recommended in production)

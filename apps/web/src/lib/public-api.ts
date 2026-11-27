@@ -16,12 +16,11 @@ import {
   type SubmitWishDto,
   type ThemeEntity,
 } from '@re/shared';
+import { buildApiUrl } from './api-url';
 
 export const PUBLIC_API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'
+  process.env.NEXT_PUBLIC_API_URL || ''
 ).replace(/\/$/, '');
-
-const API_BASE = PUBLIC_API_BASE;
 
 const DEMO_FALLBACK_ENABLED = process.env.NEXT_PUBLIC_DEMO_MODE !== 'false';
 
@@ -179,7 +178,7 @@ async function fetchJsonWithTimeout<T>(
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const res = await fetch(`${API_BASE}${path}`, {
+      const res = await fetch(buildApiUrl(path), {
         ...init,
         cache: 'no-store',
         signal: controller.signal,
@@ -498,7 +497,7 @@ export async function submitPublicRsvp(
 ): Promise<RsvpSubmitResult> {
   try {
     const res = await fetch(
-      `${API_BASE}/api/public/weddings/${encodeURIComponent(slug)}/rsvp`,
+      buildApiUrl(`/api/public/weddings/${encodeURIComponent(slug)}/rsvp`),
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -555,7 +554,7 @@ export async function submitPublicWish(
 ): Promise<WishSubmitResult> {
   try {
     const res = await fetch(
-      `${API_BASE}/api/public/weddings/${encodeURIComponent(slug)}/wishes`,
+      buildApiUrl(`/api/public/weddings/${encodeURIComponent(slug)}/wishes`),
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

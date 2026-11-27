@@ -36,14 +36,36 @@ const ChangeSuperAdminPasswordSchema = z.object({
   newPassword: z.string().min(8, 'كلمة المرور لا تقل عن 8 أحرف').max(200),
 });
 
+function resolveCookieSameSite(): 'lax' | 'strict' | 'none' {
+  const configured = process.env.COOKIE_SAME_SITE?.trim().toLowerCase();
+  if (configured === 'none' || configured === 'lax' || configured === 'strict') {
+    return configured;
+  }
+  return 'lax';
+}
+
 export function buildAuthCookieOptions(maxAgeMs: number): CookieOptions {
-  const isProd = process.env.NODE_ENV === 'production';
+  const sameSite = resolveCookieSameSite();
+  const isHttps =
+    process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
   return {
     httpOnly: true,
-    sameSite: isProd ? 'none' : 'lax',
-    secure: isProd,
+    sameSite,
+    secure: sameSite === 'none' ? true : isHttps,
     path: '/',
     maxAge: maxAgeMs,
+  };
+}
+
+function buildClearAuthCookieOptions(): CookieOptions {
+  const sameSite = resolveCookieSameSite();
+  const isHttps =
+    process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
+  return {
+    httpOnly: true,
+    sameSite,
+    secure: sameSite === 'none' ? true : isHttps,
+    path: '/',
   };
 }
 
@@ -108,8 +130,9 @@ export class AuthController {
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   async logout(@Res({ passthrough: true }) res: Response) {
-    res.clearCookie(SUPER_ADMIN_COOKIE, { path: '/' });
-    res.clearCookie(WEDDING_ADMIN_COOKIE, { path: '/' });
+    const clearOpts = buildClearAuthCookieOptions();
+    res.clearCookie(SUPER_ADMIN_COOKIE, clearOpts);
+    res.clearCookie(WEDDING_ADMIN_COOKIE, clearOpts);
     return { ok: true };
   }
 
@@ -117,7 +140,7 @@ export class AuthController {
   @UseGuards(SuperAdminGuard)
   @HttpCode(HttpStatus.OK)
   async stopImpersonation(@Res({ passthrough: true }) res: Response) {
-    res.clearCookie(WEDDING_ADMIN_COOKIE, { path: '/' });
+    res.clearCookie(WEDDING_ADMIN_COOKIE, buildClearAuthCookieOptions());
     return { ok: true };
   }
 

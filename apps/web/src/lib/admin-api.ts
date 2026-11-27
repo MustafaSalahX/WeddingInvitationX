@@ -32,10 +32,7 @@ import {
   type ThemeOverrides,
   type WeddingContentConfig,
 } from '@re/shared';
-
-const API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'
-).replace(/\/$/, '');
+import { buildApiUrl } from './api-url';
 
 export const DEMO_FALLBACK_ENABLED =
   process.env.NEXT_PUBLIC_DEMO_MODE !== 'false';
@@ -653,7 +650,7 @@ async function apiRequest<T>(
       headers.set('Content-Type', 'application/json');
     }
 
-    res = await fetch(`${API_BASE}${path}`, {
+    res = await fetch(buildApiUrl(path), {
       ...init,
       headers,
       credentials: 'include',

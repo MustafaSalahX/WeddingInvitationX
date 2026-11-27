@@ -11,13 +11,15 @@ export class PrismaService
   async onModuleInit(): Promise<void> {
     if (process.env.DATABASE_URL) {
       await this.$connect();
-      // Keep Supabase/Supavisor pooled connections & DNS warm to avoid idle P1001 drops
-      this.keepAliveTimer = setInterval(() => {
-        this.$queryRaw`SELECT 1`.catch(() => {
-          this.$connect().catch(() => {});
-        });
-      }, 45_000);
-      this.keepAliveTimer.unref?.();
+      if (!process.env.VERCEL) {
+        // Keep Supabase/Supavisor pooled connections & DNS warm in persistent dev/server processes
+        this.keepAliveTimer = setInterval(() => {
+          this.$queryRaw`SELECT 1`.catch(() => {
+            this.$connect().catch(() => {});
+          });
+        }, 45_000);
+        this.keepAliveTimer.unref?.();
+      }
     }
   }
 

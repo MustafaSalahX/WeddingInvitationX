@@ -20,8 +20,12 @@ interface HeroCardProps {
   nameLang: NameLanguage;
   heroVideoRef: React.RefObject<HTMLVideoElement | null>;
   usingRealVideo: boolean;
+  needsTapToPlay?: boolean;
   onVideoLoaded: () => void;
   onVideoError: () => void;
+  onVideoPlaying?: () => void;
+  onVideoPaused?: () => void;
+  onRetryVideoPlay?: () => void;
   shouldAutoPlay?: boolean;
   previewMode?: boolean;
 }
@@ -61,8 +65,12 @@ export function HeroCard({
   nameLang,
   heroVideoRef,
   usingRealVideo,
+  needsTapToPlay = false,
   onVideoLoaded,
   onVideoError,
+  onVideoPlaying,
+  onVideoPaused,
+  onRetryVideoPlay,
   shouldAutoPlay = true,
   previewMode = false,
 }: HeroCardProps): React.JSX.Element | null {
@@ -97,10 +105,22 @@ export function HeroCard({
   const hasCustomTrim =
     videoEdit.trimStartSec > 0 || videoEdit.trimEndSec !== null;
 
+  // Initialize muted baseline before user open gesture without overriding unmuted playback afterwards
+  useEffect(() => {
+    const video = heroVideoRef.current;
+    if (!video) return;
+    video.playsInline = true;
+    video.setAttribute('webkit-playsinline', 'true');
+    video.setAttribute('playsinline', 'true');
+    video.defaultMuted = true;
+    video.muted = true;
+  }, [heroVideoRef, wedding.videoUrl]);
+
   // Apply playbackRate & iOS inline attribute whenever video or playbackRate changes
   useEffect(() => {
     const video = heroVideoRef.current;
     if (!video) return;
+    video.playsInline = true;
     video.setAttribute('webkit-playsinline', 'true');
     video.setAttribute('playsinline', 'true');
     video.playbackRate = videoEdit.playbackRate || 1;
@@ -368,14 +388,15 @@ export function HeroCard({
                 src={wedding.videoUrl ?? undefined}
                 poster={posterUrl ?? undefined}
                 className="hero-video"
-                autoPlay={shouldAutoPlay}
-                muted
                 loop={!hasCustomTrim}
                 playsInline
+                disablePictureInPicture
                 preload="auto"
                 onLoadedMetadata={handleVideoLoadedMetadata}
                 onLoadedData={onVideoLoaded}
                 onCanPlay={onVideoLoaded}
+                onPlaying={onVideoPlaying}
+                onPause={onVideoPaused}
                 onTimeUpdate={handleVideoTimeUpdate}
                 onEnded={handleVideoEnded}
                 onError={onVideoError}
@@ -383,11 +404,34 @@ export function HeroCard({
                   opacity: 1,
                   objectPosition: `${videoEdit.focalX}% ${videoEdit.focalY}%`,
                   transformOrigin: `${videoEdit.focalX}% ${videoEdit.focalY}%`,
-                  transform: videoTransformCss,
+                  transform: `${videoTransformCss} translateZ(0)`,
                   filter: videoFilterCss,
                 }}
-                {...({ 'webkit-playsinline': 'true' } as Record<string, string>)}
+                {...({
+                  'webkit-playsinline': 'true',
+                  'x-webkit-airplay': 'allow',
+                } as Record<string, string>)}
               />
+            )}
+
+            {shouldShowVideoElement && shouldAutoPlay && needsTapToPlay && (
+              <button
+                type="button"
+                onClick={onRetryVideoPlay}
+                className="absolute inset-0 z-[3] flex cursor-pointer items-center justify-center bg-black/25 backdrop-blur-[1px] transition hover:bg-black/30"
+                aria-label="اضغط لتشغيل الفيديو"
+              >
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/50 bg-black/60 px-4 py-2 text-xs font-bold text-white shadow-lg backdrop-blur-md">
+                  <svg
+                    className="h-4 w-4 fill-current"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <polygon points="6,4 20,12 6,20" />
+                  </svg>
+                  <span>اضغط لتشغيل الفيديو والصوت</span>
+                </span>
+              </button>
             )}
 
             {!shouldShowVideoElement && posterUrl && (

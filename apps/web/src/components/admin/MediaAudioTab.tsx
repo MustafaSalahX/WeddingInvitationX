@@ -8,6 +8,7 @@ import {
   type VideoEditConfig,
 } from '@re/shared';
 import {
+  AlertTriangle,
   Film,
   ImageIcon,
   Music,
@@ -60,6 +61,39 @@ const AUDIO_MODE_OPTIONS: Array<{
   },
 ];
 
+async function detectIncompatibleVideoCodec(file: File): Promise<string | null> {
+  const name = file.name.toLowerCase();
+  if (name.endsWith('.webm') || file.type === 'video/webm') {
+    return 'ملفات WebM لا تعمل على هواتف iPhone / Safari — يُنصح بتحويل الفيديو إلى MP4 (H.264 + AAC) لضمان التشغيل على جميع الأجهزة.';
+  }
+
+  try {
+    const headLen = Math.min(file.size, 65536);
+    const tailStart = Math.max(0, file.size - 131072);
+    const [headBuf, tailBuf] = await Promise.all([
+      file.slice(0, headLen).arrayBuffer(),
+      tailStart > 0 ? file.slice(tailStart).arrayBuffer() : Promise.resolve(new ArrayBuffer(0)),
+    ]);
+
+    const decoder = new TextDecoder('latin1');
+    const combined = decoder.decode(headBuf) + decoder.decode(tailBuf);
+
+    if (combined.includes('hev1')) {
+      return 'تم اكتشاف ترميز HEVC (hev1) في هذا الفيديو — لا يعمل على iPhone Safari وبعض المتصفحات. يُنصح بتصدير الفيديو بصيغة MP4 (H.264 + AAC) لضمان التشغيل على كل الأجهزة.';
+    }
+    if (combined.includes('av01')) {
+      return 'تم اكتشاف ترميز AV1 في هذا الفيديو — قد لا يعمل على بعض هواتف iPhone القديمة. يُنصح باستخدام MP4 (H.264 + AAC).';
+    }
+    if (combined.includes('vp09')) {
+      return 'تم اكتشاف ترميز VP9 في هذا الفيديو — لا يعمل على معظم أجهزة iOS Safari. يُنصح باستخدام MP4 (H.264 + AAC).';
+    }
+  } catch {
+    // ignore slice/read failures on unsupported webviews
+  }
+
+  return null;
+}
+
 export function MediaAudioTab({
   draft,
   onPatch,
@@ -81,6 +115,7 @@ export function MediaAudioTab({
     null,
   );
   const [videoUploadError, setVideoUploadError] = useState<string | null>(null);
+  const [videoCodecWarning, setVideoCodecWarning] = useState<string | null>(null);
 
   const activeVideoEdit: VideoEditConfig = {
     ...DEFAULT_VIDEO_EDIT_CONFIG,
@@ -100,8 +135,12 @@ export function MediaAudioTab({
 
   const handleVideoFilePicked = (file: File) => {
     setVideoUploadError(null);
+    setVideoCodecWarning(null);
     setPendingVideoFile(file);
     setEditorOpen(true);
+    void detectIncompatibleVideoCodec(file).then((warning) => {
+      if (warning) setVideoCodecWarning(warning);
+    });
   };
 
   const handleOpenExistingEditor = () => {
@@ -226,6 +265,13 @@ export function MediaAudioTab({
               )
             }
           />
+
+          {videoCodecWarning && (
+            <div className="flex items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              <p className="leading-relaxed">{videoCodecWarning}</p>
+            </div>
+          )}
 
           {/* Prominent Video Editor Button + Active VideoEdit Summary Badges */}
           {canCustomVideo && draft.videoUrl && (

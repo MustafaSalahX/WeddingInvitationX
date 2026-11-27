@@ -24,14 +24,26 @@ interface UseSmartMediaOptions {
 export interface SmartMediaController {
   bgAudioRef: React.RefObject<HTMLAudioElement | null>;
   heroVideoRef: React.RefObject<HTMLVideoElement | null>;
+  resolvedMusicUrl: string | null;
   isPlaying: boolean;
   isMuted: boolean;
+  isVideoPlaying: boolean;
+  needsTapToPlay: boolean;
   usingRealVideo: boolean;
   activeAudioSource: 'music' | 'video' | 'none';
   handleVideoLoaded: () => void;
   handleVideoError: () => void;
+  handleVideoPlaying: () => void;
+  handleVideoPaused: () => void;
   playOnOpenGesture: () => void;
+  retryVideoPlay: () => void;
   toggleSound: () => void;
+}
+
+function ensureInlineVideoAttributes(video: HTMLVideoElement): void {
+  video.playsInline = true;
+  video.setAttribute('playsinline', 'true');
+  video.setAttribute('webkit-playsinline', 'true');
 }
 
 export function useSmartMedia({
@@ -55,9 +67,13 @@ export function useSmartMedia({
   const popAudioRef = useRef<HTMLAudioElement | null>(null);
   const shouldAutoPlayVideoRef = useRef<boolean>(shouldAutoPlayVideo);
   shouldAutoPlayVideoRef.current = shouldAutoPlayVideo;
+  const gestureActiveRef = useRef<boolean>(false);
+  const playAttemptIdRef = useRef<number>(0);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(audioMode === 'muted');
+  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+  const [needsTapToPlay, setNeedsTapToPlay] = useState(false);
   const [usingRealVideo, setUsingRealVideo] = useState(false);
 
   const resolvedMusicUrl = (() => {
@@ -92,15 +108,26 @@ export function useSmartMedia({
   }, []);
 
   const fadeVolume = useCallback(
-    (el: HTMLMediaElement, targetVol = 0.85, durationMs = 1100) => {
+    (el: HTMLMediaElement, targetVol = 0.85, durationMs = 750) => {
       clearFadeTimer();
-      el.volume = 0.02;
-      const steps = 22;
+      try {
+        el.volume = 0.18;
+      } catch {
+        // iOS Safari treats HTMLMediaElement.volume as read-only
+        return;
+      }
+      const steps = 15;
       const stepMs = durationMs / steps;
       let count = 0;
       fadeTimerRef.current = window.setInterval(() => {
         count += 1;
-        el.volume = Math.min(targetVol, (count / steps) * targetVol);
+        const progress = count / steps;
+        try {
+          el.volume = Math.min(targetVol, 0.18 + progress * (targetVol - 0.18));
+        } catch {
+          clearFadeTimer();
+          return;
+        }
         if (count >= steps) {
           clearFadeTimer();
         }
@@ -109,13 +136,15 @@ export function useSmartMedia({
     [clearFadeTimer],
   );
 
-  // Reset or sync video tracking whenever videoUrl changes (handles cached/SSR-ready videos)
+  // Reset or sync video tracking whenever videoUrl changes
   useEffect(() => {
     const video = heroVideoRef.current;
+    setNeedsTapToPlay(false);
     if (videoUrl && video && video.readyState >= 2) {
       setUsingRealVideo(true);
     } else {
       setUsingRealVideo(false);
+      setIsVideoPlaying(false);
     }
   }, [videoUrl]);
 
@@ -142,11 +171,16 @@ export function useSmartMedia({
 
     if (audioMode === 'muted') {
       if (bgAudio) bgAudio.pause();
-      if (video) video.muted = true;
+      if (video) {
+        video.defaultMuted = true;
+        video.muted = true;
+      }
       setIsPlaying(false);
       setIsMuted(true);
       return;
     }
+
+    if (gestureActiveRef.current) return;
 
     if (activeAudioSource === 'video' && video) {
       if (bgAudio && !bgAudio.paused) bgAudio.pause();
@@ -154,6 +188,7 @@ export function useSmartMedia({
         video.muted = isMuted;
       }
     } else if (activeAudioSource === 'music' && video) {
+      video.defaultMuted = true;
       video.muted = true;
     }
   }, [audioMode, activeAudioSource, isMuted, isPlaying]);
@@ -187,10 +222,16 @@ export function useSmartMedia({
     [effectiveVideoEdit.trimStartSec],
   );
 
-  // Sync play/pause whenever shouldAutoPlayVideo changes (e.g. intro dismissed/replayed or forceOpened)
+  // Sync play/pause whenever shouldAutoPlayVideo changes (without interrupting gesture-unlocked playback)
   useEffect(() => {
     const video = heroVideoRef.current;
     if (!video || !videoUrl) return;
+    ensureInlineVideoAttributes(video);
+
+    if (gestureActiveRef.current) {
+      return;
+    }
+
     const safeStart = getSafeStartSec(video);
     if (shouldAutoPlayVideo) {
       if (video.paused) {
@@ -201,8 +242,40 @@ export function useSmartMedia({
             // ignore seek errors before metadata ready
           }
         }
+        // Out-of-gesture play on mobile browsers only succeeds reliably when muted
+        if (activeAudioSource !== 'video' || isMuted) {
+          video.defaultMuted = true;
+          video.muted = true;
+        }
         video.playbackRate = effectiveVideoEdit.playbackRate || 1;
-        video.play().catch(() => {});
+        video
+          .play()
+          .then(() => {
+            setIsVideoPlaying(true);
+            setNeedsTapToPlay(false);
+          })
+          .catch(() => {
+            // Fall back to muted autoplay if unmuted was blocked, else show tap-to-play
+            if (!video.muted) {
+              video.defaultMuted = true;
+              video.muted = true;
+              video
+                .play()
+                .then(() => {
+                  setIsVideoPlaying(true);
+                  setIsPlaying(false);
+                  setIsMuted(true);
+                  setNeedsTapToPlay(false);
+                })
+                .catch(() => {
+                  setIsVideoPlaying(false);
+                  setNeedsTapToPlay(true);
+                });
+            } else {
+              setIsVideoPlaying(false);
+              setNeedsTapToPlay(true);
+            }
+          });
       }
     } else {
       if (!video.paused) {
@@ -217,16 +290,58 @@ export function useSmartMedia({
       }
     }
   }, [
+    activeAudioSource,
     effectiveVideoEdit.playbackRate,
     getSafeStartSec,
+    isMuted,
     shouldAutoPlayVideo,
     videoUrl,
   ]);
+
+  // Resume video gracefully if iOS Safari paused it while tab was backgrounded
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+
+    const handleVisibilityResume = () => {
+      if (document.visibilityState !== 'visible') return;
+      const video = heroVideoRef.current;
+      if (
+        !video ||
+        !videoUrl ||
+        !shouldAutoPlayVideoRef.current ||
+        gestureActiveRef.current ||
+        !video.paused
+      ) {
+        return;
+      }
+      ensureInlineVideoAttributes(video);
+      video
+        .play()
+        .then(() => {
+          setIsVideoPlaying(true);
+          setNeedsTapToPlay(false);
+        })
+        .catch(() => {
+          setNeedsTapToPlay(true);
+        });
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityResume);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityResume);
+    };
+  }, [videoUrl]);
 
   const handleVideoLoaded = useCallback(() => {
     setUsingRealVideo(true);
     const video = heroVideoRef.current;
     if (!video) return;
+    ensureInlineVideoAttributes(video);
+
+    if (gestureActiveRef.current || !video.paused) {
+      return;
+    }
+
     const safeStart = getSafeStartSec(video);
     if (safeStart > 0 && video.currentTime < safeStart - 0.1) {
       try {
@@ -237,7 +352,15 @@ export function useSmartMedia({
     }
     video.playbackRate = effectiveVideoEdit.playbackRate || 1;
     if (shouldAutoPlayVideoRef.current) {
-      video.play().catch(() => {});
+      video
+        .play()
+        .then(() => {
+          setIsVideoPlaying(true);
+          setNeedsTapToPlay(false);
+        })
+        .catch(() => {
+          setNeedsTapToPlay(true);
+        });
     } else if (!video.paused) {
       video.pause();
     }
@@ -245,6 +368,19 @@ export function useSmartMedia({
 
   const handleVideoError = useCallback(() => {
     setUsingRealVideo(false);
+    setIsVideoPlaying(false);
+  }, []);
+
+  const handleVideoPlaying = useCallback(() => {
+    setUsingRealVideo(true);
+    setIsVideoPlaying(true);
+    setNeedsTapToPlay(false);
+  }, []);
+
+  const handleVideoPaused = useCallback(() => {
+    const video = heroVideoRef.current;
+    if (video && video.ended) return;
+    setIsVideoPlaying(false);
   }, []);
 
   const playOnOpenGesture = useCallback(() => {
@@ -266,9 +402,10 @@ export function useSmartMedia({
 
     const bgAudio = bgAudioRef.current;
     const video = heroVideoRef.current;
+    const attemptId = ++playAttemptIdRef.current;
 
-    // Reset video to safeStart and apply playbackRate synchronously on open click
     if (video && videoUrl) {
+      ensureInlineVideoAttributes(video);
       const safeStart = getSafeStartSec(video);
       if (video.readyState >= 1) {
         try {
@@ -284,8 +421,25 @@ export function useSmartMedia({
     if (audioMode === 'muted' || activeAudioSource === 'none') {
       if (bgAudio) bgAudio.pause();
       if (video && videoUrl) {
+        gestureActiveRef.current = true;
+        video.defaultMuted = true;
         video.muted = true;
-        video.play().catch(() => {});
+        const p = video.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            if (playAttemptIdRef.current !== attemptId) return;
+            gestureActiveRef.current = false;
+            setIsVideoPlaying(true);
+            setNeedsTapToPlay(false);
+          }).catch(() => {
+            if (playAttemptIdRef.current !== attemptId) return;
+            gestureActiveRef.current = false;
+            setIsVideoPlaying(false);
+            setNeedsTapToPlay(true);
+          });
+        } else {
+          gestureActiveRef.current = false;
+        }
       }
       setIsPlaying(false);
       setIsMuted(true);
@@ -294,48 +448,99 @@ export function useSmartMedia({
 
     if (activeAudioSource === 'video' && video && videoUrl) {
       if (bgAudio) bgAudio.pause();
+      gestureActiveRef.current = true;
+      video.defaultMuted = false;
       video.muted = false;
-      video.volume = 0.05;
+      try {
+        video.volume = 0.18;
+      } catch {
+        // ignore on read-only iOS volume
+      }
+
       const playPromise = video.play();
       if (playPromise && typeof playPromise.then === 'function') {
         playPromise
           .then(() => {
+            if (playAttemptIdRef.current !== attemptId) return;
+            gestureActiveRef.current = false;
             setIsPlaying(true);
             setIsMuted(false);
-            fadeVolume(video, 0.85, 1100);
+            setIsVideoPlaying(true);
+            setNeedsTapToPlay(false);
+            fadeVolume(video, 0.85, 750);
           })
           .catch(() => {
-            // Fall back to muted playback so video still starts visually
+            if (playAttemptIdRef.current !== attemptId) return;
+            // Fallback to muted playback so video still starts visually
+            video.defaultMuted = true;
             video.muted = true;
-            video.play().catch(() => {});
-            setIsPlaying(false);
-            setIsMuted(true);
+            video
+              .play()
+              .then(() => {
+                if (playAttemptIdRef.current !== attemptId) return;
+                gestureActiveRef.current = false;
+                setIsPlaying(false);
+                setIsMuted(true);
+                setIsVideoPlaying(true);
+                setNeedsTapToPlay(false);
+              })
+              .catch(() => {
+                if (playAttemptIdRef.current !== attemptId) return;
+                gestureActiveRef.current = false;
+                setIsPlaying(false);
+                setIsMuted(true);
+                setIsVideoPlaying(false);
+                setNeedsTapToPlay(true);
+              });
           });
       } else {
+        gestureActiveRef.current = false;
         setIsPlaying(true);
         setIsMuted(false);
-        fadeVolume(video, 0.85, 1100);
+        setIsVideoPlaying(true);
+        setNeedsTapToPlay(false);
+        fadeVolume(video, 0.85, 750);
       }
       return;
     }
 
     // Default: play background music & play hero video muted
     if (video && videoUrl) {
+      gestureActiveRef.current = true;
+      video.defaultMuted = true;
       video.muted = true;
-      video.play().catch(() => {});
+      video
+        .play()
+        .then(() => {
+          if (playAttemptIdRef.current !== attemptId) return;
+          gestureActiveRef.current = false;
+          setIsVideoPlaying(true);
+          setNeedsTapToPlay(false);
+        })
+        .catch(() => {
+          if (playAttemptIdRef.current !== attemptId) return;
+          gestureActiveRef.current = false;
+          setIsVideoPlaying(false);
+          setNeedsTapToPlay(true);
+        });
     }
 
     if (bgAudio && resolvedMusicUrl) {
-      if (bgAudio.src !== resolvedMusicUrl && !bgAudio.src.endsWith(resolvedMusicUrl)) {
+      const currentAttr = bgAudio.getAttribute('src');
+      if (currentAttr !== resolvedMusicUrl) {
         bgAudio.src = resolvedMusicUrl;
       }
-      bgAudio.volume = 0.02;
+      try {
+        bgAudio.volume = 0.18;
+      } catch {
+        // ignore on read-only iOS volume
+      }
       const p = bgAudio.play();
       if (p && typeof p.then === 'function') {
         p.then(() => {
           setIsPlaying(true);
           setIsMuted(false);
-          fadeVolume(bgAudio, 0.85, 1100);
+          fadeVolume(bgAudio, 0.85, 750);
         }).catch(() => {
           setIsPlaying(false);
           setIsMuted(true);
@@ -343,7 +548,7 @@ export function useSmartMedia({
       } else {
         setIsPlaying(true);
         setIsMuted(false);
-        fadeVolume(bgAudio, 0.85, 1100);
+        fadeVolume(bgAudio, 0.85, 750);
       }
     }
   }, [
@@ -361,6 +566,92 @@ export function useSmartMedia({
     videoUrl,
   ]);
 
+  const retryVideoPlay = useCallback(() => {
+    const video = heroVideoRef.current;
+    const bgAudio = bgAudioRef.current;
+    const attemptId = ++playAttemptIdRef.current;
+
+    if (video && videoUrl) {
+      ensureInlineVideoAttributes(video);
+      gestureActiveRef.current = true;
+      const shouldUnmuteVideo = activeAudioSource === 'video' && audioMode !== 'muted';
+      video.defaultMuted = !shouldUnmuteVideo;
+      video.muted = !shouldUnmuteVideo;
+      if (shouldUnmuteVideo) {
+        try {
+          video.volume = 0.85;
+        } catch {
+          // ignore
+        }
+      }
+      video.playbackRate = effectiveVideoEdit.playbackRate || 1;
+      video
+        .play()
+        .then(() => {
+          if (playAttemptIdRef.current !== attemptId) return;
+          gestureActiveRef.current = false;
+          setIsVideoPlaying(true);
+          setNeedsTapToPlay(false);
+          if (shouldUnmuteVideo) {
+            setIsPlaying(true);
+            setIsMuted(false);
+          }
+        })
+        .catch(() => {
+          if (playAttemptIdRef.current !== attemptId) return;
+          if (shouldUnmuteVideo) {
+            video.defaultMuted = true;
+            video.muted = true;
+            video
+              .play()
+              .then(() => {
+                if (playAttemptIdRef.current !== attemptId) return;
+                gestureActiveRef.current = false;
+                setIsVideoPlaying(true);
+                setNeedsTapToPlay(false);
+                setIsPlaying(false);
+                setIsMuted(true);
+              })
+              .catch(() => {
+                if (playAttemptIdRef.current !== attemptId) return;
+                gestureActiveRef.current = false;
+                setIsVideoPlaying(false);
+                setNeedsTapToPlay(true);
+              });
+          } else {
+            gestureActiveRef.current = false;
+            setIsVideoPlaying(false);
+            setNeedsTapToPlay(true);
+          }
+        });
+    }
+
+    if (activeAudioSource === 'music' && bgAudio && resolvedMusicUrl && bgAudio.paused) {
+      const currentAttr = bgAudio.getAttribute('src');
+      if (currentAttr !== resolvedMusicUrl) {
+        bgAudio.src = resolvedMusicUrl;
+      }
+      try {
+        bgAudio.volume = 0.85;
+      } catch {
+        // ignore
+      }
+      bgAudio
+        .play()
+        .then(() => {
+          setIsPlaying(true);
+          setIsMuted(false);
+        })
+        .catch(() => {});
+    }
+  }, [
+    activeAudioSource,
+    audioMode,
+    effectiveVideoEdit.playbackRate,
+    resolvedMusicUrl,
+    videoUrl,
+  ]);
+
   const toggleSound = useCallback(() => {
     const bgAudio = bgAudioRef.current;
     const video = heroVideoRef.current;
@@ -368,23 +659,56 @@ export function useSmartMedia({
     if (audioMode === 'muted') return;
 
     if (activeAudioSource === 'video' && video) {
-      const nextMuted = !video.muted;
-      video.muted = nextMuted;
-      if (!nextMuted) {
-        video.volume = 0.85;
-        video.play().catch(() => {});
+      ensureInlineVideoAttributes(video);
+      if (video.paused || video.muted) {
+        const attemptId = ++playAttemptIdRef.current;
+        gestureActiveRef.current = true;
+        video.defaultMuted = false;
+        video.muted = false;
+        try {
+          video.volume = 0.85;
+        } catch {
+          // ignore
+        }
+        video
+          .play()
+          .then(() => {
+            if (playAttemptIdRef.current !== attemptId) return;
+            gestureActiveRef.current = false;
+            setIsMuted(false);
+            setIsPlaying(true);
+            setIsVideoPlaying(true);
+            setNeedsTapToPlay(false);
+          })
+          .catch(() => {
+            if (playAttemptIdRef.current !== attemptId) return;
+            gestureActiveRef.current = false;
+            video.defaultMuted = true;
+            video.muted = true;
+            setIsMuted(true);
+            setIsPlaying(false);
+          });
+      } else {
+        video.muted = true;
+        setIsMuted(true);
+        setIsPlaying(false);
       }
-      setIsMuted(nextMuted);
-      setIsPlaying(!nextMuted);
       return;
     }
 
     if (bgAudio) {
       if (bgAudio.paused) {
+        if (resolvedMusicUrl && bgAudio.getAttribute('src') !== resolvedMusicUrl) {
+          bgAudio.src = resolvedMusicUrl;
+        }
+        try {
+          bgAudio.volume = 0.85;
+        } catch {
+          // ignore
+        }
         bgAudio
           .play()
           .then(() => {
-            bgAudio.volume = 0.85;
             setIsPlaying(true);
             setIsMuted(false);
           })
@@ -395,18 +719,24 @@ export function useSmartMedia({
         setIsMuted(true);
       }
     }
-  }, [activeAudioSource, audioMode]);
+  }, [activeAudioSource, audioMode, resolvedMusicUrl]);
 
   return {
     bgAudioRef,
     heroVideoRef,
+    resolvedMusicUrl,
     isPlaying,
     isMuted,
+    isVideoPlaying,
+    needsTapToPlay,
     usingRealVideo,
     activeAudioSource,
     handleVideoLoaded,
     handleVideoError,
+    handleVideoPlaying,
+    handleVideoPaused,
     playOnOpenGesture,
+    retryVideoPlay,
     toggleSound,
   };
 }

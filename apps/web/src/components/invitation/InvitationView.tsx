@@ -365,7 +365,13 @@ export function InvitationView({
         .join(' ')}
     >
       {/* Hidden seamless background music audio element */}
-      <audio ref={media.bgAudioRef} loop preload="auto" />
+      <audio
+        ref={media.bgAudioRef}
+        src={media.resolvedMusicUrl ?? undefined}
+        loop
+        preload="auto"
+        playsInline
+      />
 
       {/* Desktop blurred ambient backdrop (disabled in previewMode) */}
       {!previewMode && (
@@ -423,8 +429,12 @@ export function InvitationView({
           nameLang={liveWedding.nameLanguage}
           heroVideoRef={media.heroVideoRef}
           usingRealVideo={media.usingRealVideo}
+          needsTapToPlay={media.needsTapToPlay}
           onVideoLoaded={media.handleVideoLoaded}
           onVideoError={media.handleVideoError}
+          onVideoPlaying={media.handleVideoPlaying}
+          onVideoPaused={media.handleVideoPaused}
+          onRetryVideoPlay={media.retryVideoPlay}
           shouldAutoPlay={shouldPlayVideo}
           previewMode={previewMode}
         />

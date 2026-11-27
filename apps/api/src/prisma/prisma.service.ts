@@ -9,17 +9,15 @@ export class PrismaService
   private keepAliveTimer: ReturnType<typeof setInterval> | null = null;
 
   async onModuleInit(): Promise<void> {
-    if (process.env.DATABASE_URL) {
+    if (process.env.DATABASE_URL && !process.env.VERCEL) {
       await this.$connect();
-      if (!process.env.VERCEL) {
-        // Keep Supabase/Supavisor pooled connections & DNS warm in persistent dev/server processes
-        this.keepAliveTimer = setInterval(() => {
-          this.$queryRaw`SELECT 1`.catch(() => {
-            this.$connect().catch(() => {});
-          });
-        }, 45_000);
-        this.keepAliveTimer.unref?.();
-      }
+      // Keep Supabase/Supavisor pooled connections & DNS warm in persistent dev/server processes
+      this.keepAliveTimer = setInterval(() => {
+        this.$queryRaw`SELECT 1`.catch(() => {
+          this.$connect().catch(() => {});
+        });
+      }, 45_000);
+      this.keepAliveTimer.unref?.();
     }
   }
 

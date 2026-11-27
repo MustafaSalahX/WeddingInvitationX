@@ -17,6 +17,7 @@ import { WishesModule } from './wishes/wishes.module';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      ignoreEnvFile: Boolean(process.env.VERCEL),
       envFilePath: ['.env', '../../.env'],
     }),
     ThrottlerModule.forRoot([
